@@ -1,0 +1,19 @@
+{
+    "servers": [
+        {
+            "name": "Local Filesystem Access",
+            "type": "process",
+            "command": "npx",
+            "args": [
+                "cline-mcp-server",
+                "filesystem",
+                "--allow-read-fs",
+                "--allow-write-fs",
+                "."
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            }
+        }
+    ]
+}

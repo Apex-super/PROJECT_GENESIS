@@ -1,0 +1,15 @@
+Project Phoenix - Sync Meeting
+
+Date: 2025-11-12
+
+Attendees: Alice, Bob, Carol
+
+Agenda:
+1. Review Q3 performance metrics.
+2. Discuss initial Q4 roadmap.
+3. Brainstorm new feature: "AI Assistant".
+
+Key Takeaways:
+- Q3 targets were exceeded by 15%.
+- Q4 roadmap will focus on stability and performance.
+- The "AI Assistant" feature is approved. Carol will lead the initial spec doc.
