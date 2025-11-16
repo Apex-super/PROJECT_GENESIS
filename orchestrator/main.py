@@ -40,6 +40,11 @@ class CacheService:
 
 app = FastAPI()
 
+@app.get("/health")
+async def health_check():
+    """Health check endpoint for Docker health checks"""
+    return {"status": "healthy", "service": "orchestrator"}
+
 # --- Task 23: Helper Function Stub ---
 async def _run_query_analyzer(request_context: RequestContext) -> Dict:
     """

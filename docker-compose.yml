@@ -1,66 +1,94 @@
 version: '3.8'
 
 services:
-  neo4j:
-    image: neo4j:latest
-    container_name: neo4j-db
-    restart: unless-stopped
+  # Application Services
+  orchestrator:
+    build:
+      context: .
+      dockerfile: orchestrator/Dockerfile
     ports:
-      - "7474:7474"  # HTTP
-      - "7687:7687"  # Bolt
-    environment:
-      - NEO4J_AUTH=neo4j/password
-      - NEO4J_PLUGINS=["apoc"]
-      - NEO4J_dbms_security_procedures_unrestricted=apoc.*
+      - "8000:8000"
+    env_file: .env
+    depends_on:
+      - neo4j
+      - weaviate
+      - redis
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  security_proxy:
+    build:
+      context: .
+      dockerfile: security_proxy/Dockerfile
+    ports:
+      - "8001:8001"
+    env_file: .env
+    depends_on:
+      - redis
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  enrichment_worker:
+    build:
+      context: .
+      dockerfile: enrichment_worker/Dockerfile
+    command: celery -A enrichment_worker.tasks worker --loglevel=info -P gevent
+    env_file: .env
+    depends_on:
+      - redis
+      - neo4j
+      - weaviate
+
+  admin_ui:
+    build:
+      context: .
+      dockerfile: admin_ui/Dockerfile
+    ports:
+      - "8501:8501"
+    env_file: .env
+    depends_on:
+      - orchestrator
+
+  # Database & Broker Services
+  neo4j:
+    image: neo4j:5.18
+    ports:
+      - "7474:7474"
+      - "7687:7687"
     volumes:
       - neo4j_data:/data
-      - neo4j_logs:/logs
-      - neo4j_import:/var/lib/neo4j/import
-      - neo4j_plugins:/plugins
-    networks:
-      - app-network
+    environment:
+      - NEO4J_AUTH=neo4j/password # Replace with secure credentials via .env in production
 
   weaviate:
-    image: semitechnologies/weaviate:1.27.0
-    container_name: weaviate-db
-    restart: unless-stopped
+    image: cr.weaviate.io/semitechnologies/weaviate:1.24.1
     ports:
       - "8080:8080"
       - "50051:50051"
-    environment:
-    - QUERY_DEFAULTS_LIMIT=25
-    - AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED=true
-    - PERSISTENCE_DATA_PATH=/var/lib/weaviate
-    - DEFAULT_VECTORIZER_MODULE=none
-    - ENABLE_MODULES=''
-    - CLUSTER_HOSTNAME=node1
-    - ENABLE_GRPC=true
     volumes:
       - weaviate_data:/var/lib/weaviate
-    networks:
-      - app-network
+    environment:
+      QUERY_DEFAULTS_LIMIT: 25
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: 'true'
+      PERSISTENCE_DATA_PATH: '/var/lib/weaviate'
+      DEFAULT_VECTORIZER_MODULE: 'none'
+      CLUSTER_HOSTNAME: 'node1'
 
   redis:
-    image: redis:7-alpine
-    container_name: redis-broker
-    restart: unless-stopped
+    image: redis:7.2-alpine
     ports:
       - "6379:6379"
-    networks:
-      - app-network
+    volumes:
+      - redis_data:/data
 
+# Define named volumes for persistent data storage
 volumes:
   neo4j_data:
-    driver: local
-  neo4j_logs:
-    driver: local
-  neo4j_import:
-    driver: local
-  neo4j_plugins:
-    driver: local
   weaviate_data:
-    driver: local
-
-networks:
-  app-network:
-    driver: bridge
+  redis_data:

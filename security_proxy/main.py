@@ -20,6 +20,11 @@ class ProxyRequest(BaseModel):
 
 app = FastAPI()
 
+@app.get("/health")
+async def health_check():
+    """Health check endpoint for Docker health checks"""
+    return {"status": "healthy", "service": "security_proxy"}
+
 # --- NER Integration Helper Functions ---
 def _extract_strings_from_payload(data: Any) -> List[str]:
     """
