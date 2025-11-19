@@ -13,9 +13,10 @@ import os
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import connectors.graph_db_connector as graph_db_connector
+from settings import PERSONA_DB_PATH
 
 # 数据库文件路径
-DB_FILE = "persona.db"
+DB_FILE = str(PERSONA_DB_PATH)
 
 def get_sqlite_connection() -> sqlite3.Connection:
     """获取 SQLite 数据库连接"""
@@ -26,6 +27,48 @@ def get_sqlite_connection() -> sqlite3.Connection:
     except Exception as e:
         st.error(f"无法连接到数据库: {e}")
         return None
+
+def initialize_database():
+    """初始化数据库表结构，确保必要的表存在"""
+    try:
+        # 确保数据库目录存在
+        db_dir = os.path.dirname(DB_FILE)
+        if db_dir:
+            os.makedirs(db_dir, exist_ok=True)
+        
+        conn = sqlite3.connect(DB_FILE)
+        cursor = conn.cursor()
+
+        # 创建 the api_keys 表
+        cursor.execute('''
+        CREATE TABLE IF NOT EXISTS api_keys (
+            service_name TEXT PRIMARY KEY,
+            api_key TEXT NOT NULL,
+            target_url TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        ''')
+
+        # 创建 the api_policies 表
+        cursor.execute('''
+        CREATE TABLE IF NOT EXISTS api_policies (
+            policy_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            service_name TEXT NOT NULL,
+            parameter_name TEXT NOT NULL,
+            parameter_value TEXT NOT NULL,
+            FOREIGN KEY (service_name) REFERENCES api_keys (service_name)
+        )
+        ''')
+
+        # 启用外键约束
+        conn.execute("PRAGMA foreign_keys = ON;")
+        
+        conn.commit()
+        conn.close()
+        
+    except Exception as e:
+        print(f"数据库初始化失败: {e}")
+        raise e
 
 def init_database_if_not_exists():
     """如果数据库不存在，则初始化它"""
@@ -377,6 +420,13 @@ def main_layout(neo4j_driver: Driver) -> None:
 
 # (主执行入口点)
 if __name__ == "__main__":
+    # 首先初始化数据库表结构
+    try:
+        initialize_database()
+        print("数据库初始化完成")
+    except Exception as e:
+        print(f"数据库初始化失败: {e}")
+    
     # TODO: 获取 neo4j_driver
     # driver = graph_db_connector.get_neo4j_driver()
     driver = None # 存根
